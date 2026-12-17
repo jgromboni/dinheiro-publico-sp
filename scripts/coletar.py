@@ -64,6 +64,8 @@ def main():
     for f in mun["features"]:
         cod = int(f["properties"]["id"])
         g = shape(f["geometry"])
+        if not g.is_valid:
+            g = g.buffer(0)
         poly[cod] = prep(g.buffer(0.01))
         p = g.representative_point()
         centro[cod] = (round(p.x, 5), round(p.y, 5))
