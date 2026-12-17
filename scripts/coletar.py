@@ -16,6 +16,7 @@ from shapely.prepared import prep
 API = "https://api-publica.obrasgov.gestao.gov.br/obras"
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(RAIZ, "data")
+PADRAO = [(-46.6388, -23.5489), (-46.63331, -23.55052), (-46.6333, -23.5505)]
 SIT = {"Cadastrada": "C", "Em execução": "E", "Concluída": "K",
        "Paralisada": "P", "Inacabada": "I", "Cancelada": "X"}
 
@@ -131,6 +132,13 @@ def main():
         # ponto ausente ou fora do município declarado (ex.: obras do FNDE e DNIT
         # com coordenada padrão na Praça da Sé): vai para o centro do município
         valor = sum(num(i.get("vl_investimento_previsto")) or 0 for i in p.get("investimentos_previstos") or [])
+        # coordenadas "padrão" usadas quando o órgão não informa o local (centro de SP)
+        if x is not None and y is not None and any(abs(x - a) < 2e-4 and abs(y - b) < 2e-4 for a, b in PADRAO):
+            x = y = None
+        if x is not None and y is not None and not poly[cod].contains(Point(x, y)) and not cod_nome:
+            outro = municipio_pelo_ponto(x, y)
+            if outro:  # ponto válido em outro município: confia no ponto
+                cod = outro
         if x is None or y is None or not poly[cod].contains(Point(x, y)):
             executor = " ".join(norm(((p.get("executores") or [{}])[0].get("organizacao_executor") or "")))
             if not cod_nome and not MUNICIPAL.match(executor):
