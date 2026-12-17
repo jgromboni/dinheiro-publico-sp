@@ -83,7 +83,7 @@ h1{font-size:34px;line-height:1;margin:0 0 6px;text-transform:uppercase}
 </header>
 <div id="escala"></div>
 <aside id="painel"><button id="fecha" aria-label="Fechar">×</button><div id="conteudo"></div></aside>
-<p id="rod">Dados: <a href="https://api-publica.obrasgov.gestao.gov.br" target="_blank" rel="noopener">ObrasGov.br</a> (Governo Federal) · Desenvolvido por João Felipe Gromboni</p>
+<p id="rod">Dados: <a href="https://api-publica.obrasgov.gestao.gov.br" target="_blank" rel="noopener">ObrasGov.br</a> e <a href="https://portaldatransparencia.gov.br/emendas" target="_blank" rel="noopener">Portal da Transparência</a> · Desenvolvido por João Felipe Gromboni</p>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 const SIT={P:{n:'Paralisada',c:'#c8361b'},I:{n:'Inacabada',c:'#8e1f0d'},V:{n:'Prazo vencido',c:'#c98a1b'},E:{n:'Em execução',c:'#235a8c'},K:{n:'Concluída',c:'#7d8f6a'},C:{n:'Cadastrada',c:'#a9a294'},X:{n:'Cancelada',c:'#c9c2b4'}};
@@ -111,7 +111,8 @@ const map=new maplibregl.Map({container:'map',bounds:[[-53.2,-25.4],[-44.1,-19.7
   ]}});
 map.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');
 
-let OBRAS=[],MUN={},nomes=[],selMun=null;
+let OBRAS=[],MUN={},nomes=[],selMun=null,EMENDAS=null;
+fetch('data/emendas.json').then(r=>r.ok?r.json():null).then(j=>EMENDAS=j).catch(()=>{});
 Promise.all([fetch('data/obras.json').then(r=>r.json()),fetch('data/meta.json').then(r=>r.json()),fetch('data/municipios.geojson').then(r=>r.json()),fetch('data/divisas.geojson').then(r=>r.json()),fetch('data/sp.geojson').then(r=>r.json()),new Promise(r=>map.on('load',r))])
 .then(([o,meta,mun,div,uf])=>{
  OBRAS=o.obras;
@@ -182,6 +183,7 @@ async function abrirMun(cod,voar){
  painel(`<h2>${esc(m.nome)}</h2><div class="nota">${ob.length} obras públicas</div>
  <div class="resumo"><div><b>${brl(soma(ob)).replace('R$ ','')}</b><span>previstos (R$)</span></div><div><b style="color:#a8700f">${c('V').length}</b><span>com prazo vencido, sem atualização</span></div>
  <div><b style="color:var(--parada)">${paradas.length}</b><span>paralisadas ou inacabadas</span></div><div><b>${exec.length}</b><span>em execução no prazo</span></div></div>
+ ${emendasHtml(cod)}
  ${paradas.length?`<div class="sec">Paradas</div>${lista(paradas)}`:''}
  ${c('V').length?`<div class="sec">Prazo vencido, sem atualização</div>${lista(c('V'))}`:''}
  ${exec.length?`<div class="sec">Em execução</div>${lista(exec)}`:''}
@@ -189,6 +191,13 @@ async function abrirMun(cod,voar){
  ${c('K').length?`<div class="sec">Concluídas</div>${lista(c('K').slice(0,40))}${c('K').length>40?`<div class="nota">e mais ${c('K').length-40}</div>`:''}`:''}`);
  document.querySelectorAll('.lista li').forEach(li=>li.onclick=()=>abrirObraId(li.dataset.id,true));
 }
+function emendasHtml(cod){
+ if(!EMENDAS)return '';const e=EMENDAS.municipios[cod];const a=EMENDAS.anos;
+ if(!e)return `<div class="sec">Emendas parlamentares</div><p class="nota">Nenhuma emenda com destino a este município no Portal da Transparência (${a[0]}–${a[a.length-1]}).</p>`;
+ return `<div class="sec">Emendas parlamentares, ${a[0]}–${a[a.length-1]}</div>
+ <div class="resumo" style="margin-top:10px"><div><b>${brl(e.pago).replace('R$ ','')}</b><span>pagos (R$)</span></div><div><b>${e.n_autores}</b><span>autores</span></div></div>
+ <ul class="lista">${e.autores.slice(0,8).map(([n,p,em])=>`<li style="cursor:default;grid-template-columns:1fr auto"><span class="n">${n==='Sem Informação'?'Sem autor identificado (relator ou comissão)':esc(n)}</span><span class="num n">${brl(p).replace('R$ ','')}</span></li>`).join('')}</ul>
+ <p class="nota">Valor pago às emendas com destino ao município. Fonte: Portal da Transparência (CGU).</p>`}
 function lista(a){return '<ul class="lista">'+a.map(o=>`<li data-id="${esc(o.id)}"><i class="pt" style="background:${SIT[o.s].c}"></i><span class="n">${esc(nomeCurto(o))}</span><span class="num n">${brl(o.valor).replace('R$ ','')}</span></li>`).join('')+'</ul>'}
 const nomeCurto=o=>{let n=o.nome;if(!n||/^[\d.\s\/-]+$/.test(n))n=o.desc||o.tipo||'Obra sem nome';n=n.length>90?n.slice(0,88)+'…':n;return n===n.toUpperCase()?n.charAt(0)+n.slice(1).toLowerCase():n};
 
