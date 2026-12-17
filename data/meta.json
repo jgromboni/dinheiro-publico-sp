@@ -1,6 +1,6 @@
 {
  "base": "2026-12-16T00:00:00",
- "coleta": "2026-12-17T17:25:39Z",
+ "coleta": "2026-12-17T21:16:46Z",
  "total": 20835,
  "por_situacao": {
   "C": 15392,
@@ -10,7 +10,18 @@
   "I": 102,
   "P": 20
  },
- "sem_municipio": 40,
+ "sem_municipio": 7,
  "aproximadas": 813,
- "sem_local": 582
+ "sem_local": 615,
+ "por_fonte": {
+  "E": 9228,
+  "F": 11442,
+  "O": 54,
+  "FE": 72,
+  "FM": 22,
+  "EO": 11,
+  "EM": 4,
+  "M": 2
+ },
+ "vencidas": 11348
 }
