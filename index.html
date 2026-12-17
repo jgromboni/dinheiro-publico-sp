@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Obras federais em São Paulo</title>
+<meta name="author" content="João Felipe Gromboni">
+<meta name="description" content="Todas as obras com dinheiro federal no estado de São Paulo, no mapa: valor, situação e as que pararam.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+:root{--papel:#f2eee5;--papel2:#e9e3d6;--tinta:#1d2226;--mute:#6b6a63;--linha:#cdc4b2;--parada:#c8361b;--exec:#235a8c;--concl:#7d8f6a;--cad:#a9a294}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--papel);color:var(--tinta);font:14px/1.45 'IBM Plex Sans',system-ui,sans-serif}
+#map{position:fixed;inset:0}
+.num{font-family:'IBM Plex Mono',monospace;font-feature-settings:'tnum'}
+h1,h2,.rot{font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:.01em}
+#cab{position:fixed;left:24px;top:20px;max-width:340px;pointer-events:none}
+#cab>*{pointer-events:auto}
+h1{font-size:34px;line-height:1;margin:0 0 6px;text-transform:uppercase}
+#sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+#leg{list-style:none;margin:0;padding:0;border-top:1px solid var(--tinta)}
+#leg li{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--linha);cursor:pointer;user-select:none}
+#leg li.off{opacity:.35}
+#leg .pt{width:12px;height:12px;border-radius:50%;flex:none}
+#leg .rot{font-size:17px;flex:1;text-transform:uppercase}
+#leg .num{font-size:13px}
+#busca{margin-top:12px;width:100%;font:inherit;padding:7px 9px;border:1px solid var(--linha);background:rgba(255,255,255,.55);border-radius:2px}
+#busca:focus{outline:1px solid var(--tinta)}
+#sug{list-style:none;margin:0;padding:0;background:var(--papel);border:1px solid var(--linha);border-top:0;max-height:220px;overflow:auto;display:none}
+#sug li{padding:6px 9px;cursor:pointer}#sug li:hover,#sug li.at{background:var(--papel2)}
+#painel{position:fixed;right:0;top:0;bottom:0;width:380px;background:var(--papel);border-left:1px solid var(--tinta);overflow:auto;padding:22px 24px 40px;transform:translateX(100%);transition:transform .25s}
+#painel.on{transform:none}
+#fecha{position:absolute;right:14px;top:12px;background:none;border:0;font:28px/1 'Barlow Condensed';cursor:pointer;color:var(--tinta)}
+#painel h2{font-size:26px;line-height:1.05;margin:0 0 4px;text-transform:uppercase;padding-right:24px}
+.tag{display:inline-block;font:600 13px 'Barlow Condensed';text-transform:uppercase;letter-spacing:.04em;padding:1px 7px;color:#fff;border-radius:2px}
+.ficha{margin:14px 0 0;border-top:1px solid var(--tinta)}
+.ficha div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-bottom:1px solid var(--linha)}
+.ficha dt{color:var(--mute)}.ficha dd{margin:0;text-align:right}
+.barra{height:8px;background:var(--papel2);margin-top:6px}.barra i{display:block;height:100%;background:var(--tinta)}
+.nota{color:var(--mute);font-size:12.5px;margin-top:10px}
+.motivo{margin-top:14px;padding:10px 12px;border-left:3px solid var(--parada);background:rgba(200,54,27,.06)}
+.lista{list-style:none;margin:10px 0 0;padding:0}
+.lista li{padding:8px 0;border-bottom:1px solid var(--linha);cursor:pointer;display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:baseline}
+.lista li:hover{background:var(--papel2)}
+.lista .pt{width:9px;height:9px;border-radius:50%;align-self:center}
+.lista .n{font-size:13px}
+.resumo{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--linha);border:1px solid var(--linha);margin-top:14px}
+.resumo div{background:var(--papel);padding:8px 10px}
+.resumo b{display:block;font:500 20px 'IBM Plex Mono'}
+.resumo span{color:var(--mute);font-size:12px}
+.sec{font:600 15px 'Barlow Condensed';text-transform:uppercase;letter-spacing:.04em;margin:20px 0 0;border-bottom:1px solid var(--tinta);padding-bottom:3px}
+#rod{position:fixed;left:24px;bottom:14px;color:var(--mute);font-size:11.5px}
+#rod a{color:inherit}
+.maplibregl-ctrl-attrib{background:rgba(242,238,229,.8)!important}
+#escala{position:fixed;left:24px;bottom:40px;font-size:11.5px;color:var(--mute);display:flex;align-items:flex-end;gap:10px}
+#escala svg{overflow:visible}
+@media (max-width:720px){
+ #cab{left:12px;right:12px;top:10px;max-width:none}
+ h1{font-size:26px}
+ #leg{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
+ #leg .rot{font-size:15px}
+ #painel{width:100%;top:auto;height:62%;border-left:0;border-top:1px solid var(--tinta);transform:translateY(100%)}
+ #escala{display:none}
+}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<header id="cab">
+ <h1>Obras federais<br>em São Paulo</h1>
+ <p id="sub">Carregando…</p>
+ <ul id="leg"></ul>
+ <input id="busca" placeholder="Buscar município" autocomplete="off">
+ <ul id="sug"></ul>
+</header>
+<div id="escala"></div>
+<aside id="painel"><button id="fecha" aria-label="Fechar">×</button><div id="conteudo"></div></aside>
+<p id="rod">Dados: <a href="https://api-publica.obrasgov.gestao.gov.br" target="_blank" rel="noopener">ObrasGov.br</a> (Governo Federal) · Desenvolvido por João Felipe Gromboni</p>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const SIT={P:{n:'Paralisada',c:'#c8361b'},I:{n:'Inacabada',c:'#8e1f0d'},E:{n:'Em execução',c:'#235a8c'},K:{n:'Concluída',c:'#7d8f6a'},C:{n:'Cadastrada',c:'#a9a294'},X:{n:'Cancelada',c:'#c9c2b4'}};
+const ORDEM=['P','I','E','K','C','X'];
+const visivel=new Set(['P','I','E','K','C']);
+const brl=v=>v>=1e9?'R$ '+(v/1e9).toFixed(1).replace('.',',')+' bi':v>=1e6?'R$ '+(v/1e6).toFixed(1).replace('.',',')+' mi':v>=1e3?'R$ '+Math.round(v/1e3)+' mil':v>0?'R$ '+Math.round(v):'sem valor';
+const data=s=>s?s.slice(0,10).split('-').reverse().join('/'):'—';
+const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const cap=s=>(s||'').toLowerCase().replace(/(^|\s|\/|-)([a-zà-ú])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g,w=>w.toLowerCase());
+const hoje=new Date();
+
+const map=new maplibregl.Map({container:'map',bounds:[[-53.2,-25.4],[-44.1,-19.7]],fitBoundsOptions:{padding:{left:window.innerWidth>720?360:20,right:20,top:20,bottom:20}},maxBounds:[[-60,-30],[-38,-15]],minZoom:5.2,maxZoom:17,
+ attributionControl:{compact:true,customAttribution:'Desenvolvido por João Felipe Gromboni'},
+ style:{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources:{omt:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},
+  layers:[
+   {id:'fundo',type:'background',paint:{'background-color':'#f2eee5'}},
+   {id:'agua',type:'fill',source:'omt','source-layer':'water',paint:{'fill-color':'#d3dcdc'}},
+   {id:'rio',type:'line',source:'omt','source-layer':'waterway',filter:['==',['get','class'],'river'],paint:{'line-color':'#c3cfd0','line-width':['interpolate',['linear'],['zoom'],6,.4,12,1.6]}},
+   {id:'urbano',type:'fill',source:'omt','source-layer':'landuse',filter:['in',['get','class'],['literal',['residential','suburb','neighbourhood']]],paint:{'fill-color':'#e6dfd0','fill-opacity':['interpolate',['linear'],['zoom'],8,0,10,.8]}},
+   {id:'estrada',type:'line',source:'omt','source-layer':'transportation',filter:['in',['get','class'],['literal',['motorway','trunk','primary']]],minzoom:7,paint:{'line-color':'#ddd3bf','line-width':['interpolate',['linear'],['zoom'],7,.5,14,3]}},
+   {id:'rua',type:'line',source:'omt','source-layer':'transportation',filter:['in',['get','class'],['literal',['secondary','tertiary','minor']]],minzoom:12,paint:{'line-color':'#e2d9c7','line-width':['interpolate',['linear'],['zoom'],12,.5,16,4]}}
+  ]}});
+map.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');
+
+let OBRAS=[],MUN={},nomes=[],selMun=null;
+Promise.all([fetch('data/obras.json').then(r=>r.json()),fetch('data/meta.json').then(r=>r.json()),fetch('data/municipios.geojson').then(r=>r.json()),fetch('data/divisas.geojson').then(r=>r.json()),fetch('data/sp.geojson').then(r=>r.json()),new Promise(r=>map.on('load',r))])
+.then(([o,meta,mun,div,uf])=>{
+ OBRAS=o.obras;
+ const cont={},valor={};
+ for(const [,, s, v] of OBRAS){cont[s]=(cont[s]||0)+1;valor[s]=(valor[s]||0)+v}
+ const tot=OBRAS.filter(r=>r[2]!=='X');
+ document.getElementById('sub').innerHTML=`<span class="num">${tot.length.toLocaleString('pt-BR')}</span> obras com dinheiro federal, <span class="num">${brl(tot.reduce((a,r)=>a+r[3],0))}</span> previstos. Base de ${data(meta.base)}.`;
+ const leg=document.getElementById('leg');
+ for(const s of ORDEM){if(!cont[s])continue;const li=document.createElement('li');if(!visivel.has(s))li.className='off';
+  li.innerHTML=`<i class="pt" style="background:${SIT[s].c}"></i><span class="rot">${SIT[s].n}</span><span class="num">${(cont[s]||0).toLocaleString('pt-BR')}</span>`;
+  li.onclick=()=>{visivel.has(s)?visivel.delete(s):visivel.add(s);li.classList.toggle('off');filtrar()};leg.append(li)}
+
+ for(const f of mun.features){f.id=+f.properties.id;MUN[f.id]=f.properties.name;nomes.push([f.properties.name,f.id])}
+ nomes.sort((a,b)=>a[0].localeCompare(b[0],'pt'));
+ map.addSource('mun',{type:'geojson',data:mun});
+ map.addSource('div',{type:'geojson',data:div});
+ map.addSource('uf',{type:'geojson',data:uf});
+ map.addLayer({id:'mun-fill',type:'fill',source:'mun',paint:{'fill-color':'#1d2226','fill-opacity':['case',['boolean',['feature-state','sel'],false],.06,0]}},'agua');
+ map.addLayer({id:'mun-div',type:'line',source:'div',paint:{'line-color':'#c9bfac','line-width':['interpolate',['linear'],['zoom'],6,.35,11,1.2]}});
+ map.addLayer({id:'mun-sel',type:'line',source:'mun',paint:{'line-color':'#1d2226','line-width':1.6,'line-opacity':['case',['boolean',['feature-state','sel'],false],1,0]}});
+ map.addLayer({id:'uf',type:'line',source:'uf',paint:{'line-color':'#1d2226','line-width':1.3}});
+
+ const feats=OBRAS.map((r,i)=>({type:'Feature',id:i,geometry:{type:'Point',coordinates:[r[0],r[1]]},properties:{s:r[2],v:r[3],a:r[5]}}));
+ map.addSource('obras',{type:'geojson',data:{type:'FeatureCollection',features:feats}});
+ const raio=['interpolate',['linear'],['sqrt',['max',['get','v'],1]],0,2,1000,3,5000,7,30000,13];
+ const z=(b)=>['interpolate',['linear'],['zoom'],6,['*',b,.7],10,b,14,['*',b,1.6]];
+ map.addLayer({id:'obras-fundo',type:'circle',source:'obras',filter:['in',['get','s'],['literal',['C','K','X']]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],6,1.1,10,2.4,14,4.5],'circle-color':['match',['get','s'],'K',SIT.K.c,'X',SIT.X.c,SIT.C.c],'circle-opacity':.8}});
+ map.addLayer({id:'obras-exec',type:'circle',source:'obras',filter:['==',['get','s'],'E'],paint:{'circle-radius':z(['*',raio,.55]),'circle-color':SIT.E.c,'circle-opacity':.55,'circle-stroke-color':SIT.E.c,'circle-stroke-width':.6}});
+ map.addLayer({id:'obras-parada',type:'circle',source:'obras',filter:['in',['get','s'],['literal',['P','I']]],paint:{'circle-radius':z(['max',['*',raio,.7],3.2]),'circle-color':['match',['get','s'],'P',SIT.P.c,SIT.I.c],'circle-opacity':.85,'circle-stroke-color':'#f2eee5','circle-stroke-width':1}});
+ map.addLayer({id:'obras-sel',type:'circle',source:'obras',filter:['==',['id'],-1],paint:{'circle-radius':z(9),'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#1d2226','circle-stroke-width':2}});
+ map.addLayer({id:'cidade',type:'symbol',source:'omt','source-layer':'place',filter:['in',['get','class'],['literal',['city','town']]],minzoom:7.5,layout:{'text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':['interpolate',['linear'],['zoom'],8,10.5,12,13],'text-transform':'uppercase','text-letter-spacing':.06},paint:{'text-color':'#5d5a52','text-halo-color':'#f2eee5','text-halo-width':1.4}});
+ escala();filtrar();
+ const h=decodeURIComponent(location.hash.slice(1));
+ if(/^\d{7}$/.test(h))abrirMun(+h,true);else if(h)abrirObraId(h);
+}).catch(e=>{document.getElementById('sub').textContent='Não foi possível carregar os dados.';console.error(e)});
+
+function filtrar(){
+ map.setFilter('obras-fundo',['in',['get','s'],['literal',['C','K','X'].filter(s=>visivel.has(s))]]);
+ map.setLayoutProperty('obras-exec','visibility',visivel.has('E')?'visible':'none');
+ map.setFilter('obras-parada',['in',['get','s'],['literal',['P','I'].filter(s=>visivel.has(s))]]);
+}
+function escala(){
+ const el=document.getElementById('escala');const vs=[1e6,1e7,1e8];
+ const r=v=>{const q=Math.sqrt(v);return q<=1000?2+q/1000:q<=5000?3+(q-1000)/4000*4:7+(q-5000)/25000*6};
+ el.innerHTML='<span>Valor previsto</span>'+vs.map(v=>`<svg width="${r(v)*1.4*2}" height="${r(v)*1.4*2}"><circle cx="${r(v)*1.4}" cy="${r(v)*1.4}" r="${r(v)*1.4-.5}" fill="none" stroke="#6b6a63"/></svg><span class="num">${brl(v).replace('R$ ','')}</span>`).join('');
+}
+
+const cache={};
+const carregaMun=cod=>cache[cod]||(cache[cod]=fetch(`data/mun/${cod}.json`).then(r=>r.ok?r.json():{cod,nome:MUN[cod],obras:[]}));
+function selecionaMun(cod){if(selMun)map.setFeatureState({source:'mun',id:selMun},{sel:false});selMun=cod;if(cod)map.setFeatureState({source:'mun',id:cod},{sel:true})}
+function painel(html){document.getElementById('conteudo').innerHTML=html;document.getElementById('painel').classList.add('on');document.getElementById('painel').scrollTop=0}
+document.getElementById('fecha').onclick=()=>{document.getElementById('painel').classList.remove('on');selecionaMun(null);map.setFilter('obras-sel',['==',['id'],-1]);history.replaceState(null,'',location.pathname)};
+
+async function abrirMun(cod,voar){
+ selecionaMun(cod);map.setFilter('obras-sel',['==',['id'],-1]);
+ history.replaceState(null,'','#'+cod);
+ if(voar){const f=(await (await fetch('data/municipios.geojson')).json()).features.find(f=>+f.properties.id===cod);if(f){const b=new maplibregl.LngLatBounds();(f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates).flat(2).forEach(c=>b.extend(c));map.fitBounds(b,{padding:{left:window.innerWidth>720?380:20,right:window.innerWidth>720?400:20,top:40,bottom:window.innerWidth>720?40:window.innerHeight*.62},maxZoom:12.5})}}
+ const m=await carregaMun(cod);const ob=m.obras.filter(o=>o.s!=='X');
+ const c=s=>ob.filter(o=>o.s===s);const soma=a=>a.reduce((x,o)=>x+o.valor,0);
+ const paradas=[...c('P'),...c('I')],exec=c('E');
+ painel(`<h2>${esc(m.nome)}</h2><div class="nota">${ob.length} obras com dinheiro federal</div>
+ <div class="resumo"><div><b>${brl(soma(ob)).replace('R$ ','')}</b><span>previstos (R$)</span></div><div><b>${exec.length}</b><span>em execução</span></div>
+ <div><b style="color:var(--parada)">${paradas.length}</b><span>paralisadas ou inacabadas</span></div><div><b>${c('K').length}</b><span>concluídas</span></div></div>
+ ${paradas.length?`<div class="sec">Paradas</div>${lista(paradas)}`:''}
+ ${exec.length?`<div class="sec">Em execução</div>${lista(exec)}`:''}
+ ${c('C').length?`<div class="sec">Cadastradas, sem início</div>${lista(c('C').slice(0,60))}${c('C').length>60?`<div class="nota">e mais ${c('C').length-60}</div>`:''}`:''}
+ ${c('K').length?`<div class="sec">Concluídas</div>${lista(c('K').slice(0,40))}${c('K').length>40?`<div class="nota">e mais ${c('K').length-40}</div>`:''}`:''}`);
+ document.querySelectorAll('.lista li').forEach(li=>li.onclick=()=>abrirObraId(li.dataset.id,true));
+}
+function lista(a){return '<ul class="lista">'+a.map(o=>`<li data-id="${esc(o.id)}"><i class="pt" style="background:${SIT[o.s].c}"></i><span class="n">${esc(nomeCurto(o))}</span><span class="num n">${brl(o.valor).replace('R$ ','')}</span></li>`).join('')+'</ul>'}
+const nomeCurto=o=>{let n=o.nome;if(!n||/^[\d.\s\/-]+$/.test(n))n=o.desc||o.tipo||'Obra sem nome';n=n.length>90?n.slice(0,88)+'…':n;return n===n.toUpperCase()?n.charAt(0)+n.slice(1).toLowerCase():n};
+
+async function abrirObraId(id,voar){
+ const i=OBRAS.findIndex(r=>r[6]===id);if(i<0)return;const r=OBRAS[i];
+ const m=await carregaMun(r[4]);const o=m.obras.find(x=>x.id===id);if(!o)return;
+ selecionaMun(r[4]);map.setFilter('obras-sel',['==',['id'],i]);history.replaceState(null,'','#'+encodeURIComponent(id));
+ if(voar)map.easeTo({center:[r[0],r[1]],zoom:Math.max(map.getZoom(),12),padding:{right:window.innerWidth>720?380:0,bottom:window.innerWidth>720?0:window.innerHeight*.62}});
+ let prazo='';
+ if(o.fim&&'EPI'.includes(o.s)){const f=new Date(o.fim),d=(hoje-f)/864e5;
+  prazo=d>30?`<div><dt>Atraso</dt><dd class="num" style="color:var(--parada)">${d>730?(d/365).toFixed(1).replace('.',',')+' anos':Math.round(d/30)+' meses'}</dd></div>`:''}
+ painel(`<span class="tag" style="background:${SIT[o.s].c}">${SIT[o.s].n}</span>
+ <h2 style="margin-top:10px">${esc(nomeCurto(o))}</h2><div class="nota" style="margin-top:2px">${esc(m.nome)}${o.tipo?' · '+esc(o.tipo):''}</div>
+ <dl class="ficha"><div><dt>Valor previsto</dt><dd class="num">${brl(o.valor)}</dd></div>
+ ${o.fisico!=null?`<div style="display:block"><div style="display:flex;justify-content:space-between;padding:0;border:0"><dt>Executado</dt><dd class="num">${String(o.fisico).replace('.',',')}%</dd></div><div class="barra"><i style="width:${Math.min(100,o.fisico)}%"></i></div></div>`:''}
+ <div><dt>Início previsto</dt><dd class="num">${data(o.inicio)}</dd></div><div><dt>Término previsto</dt><dd class="num">${data(o.fim)}</dd></div>${prazo}
+ ${o.parada_em?`<div><dt>Parou em</dt><dd class="num">${data(o.parada_em)}</dd></div>`:''}
+ <div><dt>Executor</dt><dd>${esc(cap(o.executor))||'—'}</dd></div><div><dt>Dinheiro de</dt><dd>${esc(cap(o.repassador))||'—'}</dd></div></dl>
+ ${o.motivo?`<div class="motivo"><div class="rot" style="font-size:14px;text-transform:uppercase;color:var(--parada)">Motivo informado</div>${esc(o.motivo)}</div>`:''}
+ ${o.desc&&o.desc!==o.nome?`<p class="nota" style="font-size:13px;color:var(--tinta)">${esc(o.desc)}</p>`:''}
+ ${o.aprox?'<p class="nota">Sem coordenada válida no cadastro: o ponto está no centro do município.</p>':''}
+ <p class="nota">ObrasGov.br, projeto ${esc(o.id)} · <a href="#${r[4]}" onclick="abrirMun(${r[4]});return false" style="color:inherit">ver todas as obras de ${esc(m.nome)}</a></p>`);
+}
+
+map.on('click',e=>{
+ const f=map.queryRenderedFeatures(e.point,{layers:['obras-parada','obras-exec','obras-fundo']})[0]
+  ||map.queryRenderedFeatures([[e.point.x-6,e.point.y-6],[e.point.x+6,e.point.y+6]],{layers:['obras-parada','obras-exec','obras-fundo']})[0];
+ if(f){abrirObraId(OBRAS[f.id][6]);return}
+ const m=map.queryRenderedFeatures(e.point,{layers:['mun-fill']})[0];
+ if(m)abrirMun(m.id);
+});
+for(const l of ['obras-parada','obras-exec','obras-fundo']){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
+
+const busca=document.getElementById('busca'),sug=document.getElementById('sug');let at=0,res=[];
+const sem=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+busca.oninput=()=>{const q=sem(busca.value.trim());if(!q){sug.style.display='none';return}
+ res=nomes.filter(([n])=>sem(n).startsWith(q)).concat(nomes.filter(([n])=>!sem(n).startsWith(q)&&sem(n).includes(q))).slice(0,8);at=0;
+ sug.innerHTML=res.map(([n],i)=>`<li class="${i?'':'at'}" data-i="${i}">${esc(n)}</li>`).join('');sug.style.display=res.length?'block':'none';
+ sug.querySelectorAll('li').forEach(li=>li.onmousedown=()=>ir(+li.dataset.i))};
+busca.onkeydown=e=>{if(!res.length)return;if(e.key==='ArrowDown'||e.key==='ArrowUp'){at=(at+(e.key==='ArrowDown'?1:res.length-1))%res.length;sug.querySelectorAll('li').forEach((li,i)=>li.classList.toggle('at',i===at));e.preventDefault()}if(e.key==='Enter')ir(at)};
+busca.onblur=()=>setTimeout(()=>sug.style.display='none',150);
+function ir(i){const [n,cod]=res[i];busca.value=n;sug.style.display='none';busca.blur();abrirMun(cod,true)}
+</script>
+<script data-goatcounter="https://joaogromboni.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</body>
+</html>

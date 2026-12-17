@@ -1,0 +1,28 @@
+name: Coleta ObrasGov
+# Base do ObrasGov.br é atualizada uma vez por dia; coleta às 6h (Brasília).
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: coleta
+  cancel-in-progress: false
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q shapely
+      - run: python scripts/coletar.py
+      - name: Salvar dados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || { git commit -q -m "Dados ObrasGov $(date -u +%F)"; git push -q; }
