@@ -32,7 +32,10 @@ def main():
         z = zipfile.ZipFile(io.BytesIO(r.read()))
     nomes = z.namelist()
     print("arquivos:", nomes)
-    nome = max((n for n in nomes if n.lower().endswith(".csv")), key=lambda n: z.getinfo(n).file_size)
+    for n in nomes:
+        with z.open(n) as f:
+            print(n, z.getinfo(n).file_size, f.readline().decode("latin-1").strip())
+    nome = "EmendasParlamentares.csv" if "EmendasParlamentares.csv" in nomes else nomes[0]
     with z.open(nome) as f:
         texto = io.TextIOWrapper(f, encoding="latin-1", newline="")
         leitor = csv.reader(texto, delimiter=";")
