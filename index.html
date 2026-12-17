@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Obras federais em São Paulo</title>
+<title>Obras públicas em São Paulo</title>
 <meta name="author" content="João Felipe Gromboni">
-<meta name="description" content="Todas as obras com dinheiro federal no estado de São Paulo, no mapa: valor, situação e as que pararam.">
+<meta name="description" content="As obras públicas do estado de São Paulo no mapa: valor, de onde vem o dinheiro, situação e as que pararam.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
@@ -27,6 +27,10 @@ h1{font-size:34px;line-height:1;margin:0 0 6px;text-transform:uppercase}
 #leg .pt{width:12px;height:12px;border-radius:50%;flex:none}
 #leg .rot{font-size:17px;flex:1;text-transform:uppercase}
 #leg .num{font-size:13px}
+#fontes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#fontes button{font:500 12.5px 'IBM Plex Sans';border:1px solid var(--tinta);background:var(--tinta);color:var(--papel);padding:3px 8px;border-radius:2px;cursor:pointer}
+#fontes button.off{background:none;color:var(--mute);border-color:var(--linha)}
+#fontes .rot2{font:600 13px 'Barlow Condensed';text-transform:uppercase;letter-spacing:.04em;align-self:center;margin-right:2px}
 #busca{margin-top:12px;width:100%;font:inherit;padding:7px 9px;border:1px solid var(--linha);background:rgba(255,255,255,.55);border-radius:2px}
 #busca:focus{outline:1px solid var(--tinta)}
 #sug{list-style:none;margin:0;padding:0;background:var(--papel);border:1px solid var(--linha);border-top:0;max-height:220px;overflow:auto;display:none}
@@ -70,9 +74,10 @@ h1{font-size:34px;line-height:1;margin:0 0 6px;text-transform:uppercase}
 <body>
 <div id="map"></div>
 <header id="cab">
- <h1>Obras federais<br>em São Paulo</h1>
+ <h1>Obras públicas<br>em São Paulo</h1>
  <p id="sub">Carregando…</p>
  <ul id="leg"></ul>
+ <div id="fontes"></div>
  <input id="busca" placeholder="Buscar município" autocomplete="off">
  <ul id="sug"></ul>
 </header>
@@ -81,9 +86,11 @@ h1{font-size:34px;line-height:1;margin:0 0 6px;text-transform:uppercase}
 <p id="rod">Dados: <a href="https://api-publica.obrasgov.gestao.gov.br" target="_blank" rel="noopener">ObrasGov.br</a> (Governo Federal) · Desenvolvido por João Felipe Gromboni</p>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
-const SIT={P:{n:'Paralisada',c:'#c8361b'},I:{n:'Inacabada',c:'#8e1f0d'},E:{n:'Em execução',c:'#235a8c'},K:{n:'Concluída',c:'#7d8f6a'},C:{n:'Cadastrada',c:'#a9a294'},X:{n:'Cancelada',c:'#c9c2b4'}};
-const ORDEM=['P','I','E','K','C','X'];
-const visivel=new Set(['P','I','E','K','C']);
+const SIT={P:{n:'Paralisada',c:'#c8361b'},I:{n:'Inacabada',c:'#8e1f0d'},V:{n:'Prazo vencido',c:'#c98a1b'},E:{n:'Em execução',c:'#235a8c'},K:{n:'Concluída',c:'#7d8f6a'},C:{n:'Cadastrada',c:'#a9a294'},X:{n:'Cancelada',c:'#c9c2b4'}};
+const ORDEM=['P','I','V','E','K','C','X'];
+const visivel=new Set(['P','I','V','E','K','C']);
+const FONTE={F:'Federal',E:'Estadual',M:'Municipal',O:'Outra'};const fontes=new Set(['F','E','M','O']);
+const st=r=>r[8]&&'CE'.includes(r[2])?'V':r[2];
 const brl=v=>v>=1e9?'R$ '+(v/1e9).toFixed(1).replace('.',',')+' bi':v>=1e6?'R$ '+(v/1e6).toFixed(1).replace('.',',')+' mi':v>=1e3?'R$ '+Math.round(v/1e3)+' mil':v>0?'R$ '+Math.round(v):'sem valor';
 const data=s=>s?s.slice(0,10).split('-').reverse().join('/'):'—';
 const esc=s=>(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -109,13 +116,16 @@ Promise.all([fetch('data/obras.json').then(r=>r.json()),fetch('data/meta.json').
 .then(([o,meta,mun,div,uf])=>{
  OBRAS=o.obras;
  const cont={},valor={};
- for(const [,, s, v] of OBRAS){cont[s]=(cont[s]||0)+1;valor[s]=(valor[s]||0)+v}
+ for(const r of OBRAS){const s=st(r);cont[s]=(cont[s]||0)+1}
  const tot=OBRAS.filter(r=>r[2]!=='X');
- document.getElementById('sub').innerHTML=`<span class="num">${tot.length.toLocaleString('pt-BR')}</span> obras com dinheiro federal, do cadastro do Governo Federal (ObrasGov.br) de ${data(meta.base)}.`;
+ document.getElementById('sub').innerHTML=`<span class="num">${tot.length.toLocaleString('pt-BR')}</span> obras públicas no cadastro do Governo Federal (ObrasGov.br) de ${data(meta.base)}. Dinheiro federal, estadual e municipal.`;
  const leg=document.getElementById('leg');
  for(const s of ORDEM){if(!cont[s])continue;const li=document.createElement('li');if(!visivel.has(s))li.className='off';
   li.innerHTML=`<i class="pt" style="background:${SIT[s].c}"></i><span class="rot">${SIT[s].n}</span><span class="num">${(cont[s]||0).toLocaleString('pt-BR')}</span>`;
   li.onclick=()=>{visivel.has(s)?visivel.delete(s):visivel.add(s);li.classList.toggle('off');filtrar()};leg.append(li)}
+ const fc={};for(const r of OBRAS)for(const c of r[7]||'O')fc[c]=(fc[c]||0)+1;
+ const fb=document.getElementById('fontes');fb.innerHTML='<span class="rot2">Dinheiro</span>';
+ for(const c of 'FEMO'){if(!fc[c])continue;const b=document.createElement('button');b.textContent=FONTE[c];b.title=fc[c].toLocaleString('pt-BR')+' obras';b.onclick=()=>{fontes.has(c)?fontes.delete(c):fontes.add(c);b.classList.toggle('off');filtrar()};fb.append(b)}
 
  for(const f of mun.features){f.id=+f.properties.id;MUN[f.id]=f.properties.name;nomes.push([f.properties.name,f.id])}
  nomes.sort((a,b)=>a[0].localeCompare(b[0],'pt'));
@@ -127,11 +137,12 @@ Promise.all([fetch('data/obras.json').then(r=>r.json()),fetch('data/meta.json').
  map.addLayer({id:'mun-sel',type:'line',source:'mun',paint:{'line-color':'#1d2226','line-width':1.6,'line-opacity':['case',['boolean',['feature-state','sel'],false],1,0]}});
  map.addLayer({id:'uf',type:'line',source:'uf',paint:{'line-color':'#1d2226','line-width':1.3}});
 
- const feats=OBRAS.map((r,i)=>({type:'Feature',id:i,geometry:{type:'Point',coordinates:[r[0],r[1]]},properties:{s:r[2],v:r[3],a:r[5]}}));
+ const feats=OBRAS.map((r,i)=>({type:'Feature',id:i,geometry:{type:'Point',coordinates:[r[0],r[1]]},properties:{s:st(r),v:r[3],a:r[5],f:r[7]||'O'}}));
  map.addSource('obras',{type:'geojson',data:{type:'FeatureCollection',features:feats}});
  const raio=['interpolate',['linear'],['sqrt',['max',['get','v'],1]],0,2,1000,3,5000,7,30000,13];
  const z=(b)=>['interpolate',['linear'],['zoom'],6,['*',b,.7],10,b,14,['*',b,1.6]];
  map.addLayer({id:'obras-fundo',type:'circle',source:'obras',filter:['in',['get','s'],['literal',['C','K','X']]],paint:{'circle-radius':['interpolate',['linear'],['zoom'],6,1.1,10,2.4,14,4.5],'circle-color':['match',['get','s'],'K',SIT.K.c,'X',SIT.X.c,SIT.C.c],'circle-opacity':.8}});
+ map.addLayer({id:'obras-venc',type:'circle',source:'obras',filter:['==',['get','s'],'V'],paint:{'circle-radius':z(['max',['*',raio,.55],1.8]),'circle-color':SIT.V.c,'circle-opacity':.6,'circle-stroke-color':SIT.V.c,'circle-stroke-width':.6}});
  map.addLayer({id:'obras-exec',type:'circle',source:'obras',filter:['==',['get','s'],'E'],paint:{'circle-radius':z(['*',raio,.55]),'circle-color':SIT.E.c,'circle-opacity':.55,'circle-stroke-color':SIT.E.c,'circle-stroke-width':.6}});
  map.addLayer({id:'obras-parada',type:'circle',source:'obras',filter:['in',['get','s'],['literal',['P','I']]],paint:{'circle-radius':z(['max',['*',raio,.7],3.2]),'circle-color':['match',['get','s'],'P',SIT.P.c,SIT.I.c],'circle-opacity':.85,'circle-stroke-color':'#f2eee5','circle-stroke-width':1}});
  map.addLayer({id:'obras-sel',type:'circle',source:'obras',filter:['==',['id'],-1],paint:{'circle-radius':z(9),'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#1d2226','circle-stroke-width':2}});
@@ -142,9 +153,12 @@ Promise.all([fetch('data/obras.json').then(r=>r.json()),fetch('data/meta.json').
 }).catch(e=>{document.getElementById('sub').textContent='Não foi possível carregar os dados.';console.error(e)});
 
 function filtrar(){
- map.setFilter('obras-fundo',['in',['get','s'],['literal',['C','K','X'].filter(s=>visivel.has(s))]]);
- map.setLayoutProperty('obras-exec','visibility',visivel.has('E')?'visible':'none');
- map.setFilter('obras-parada',['in',['get','s'],['literal',['P','I'].filter(s=>visivel.has(s))]]);
+ const f=['any',...[...fontes].map(c=>['in',c,['get','f']])];
+ const sit=a=>['in',['get','s'],['literal',a.filter(s=>visivel.has(s))]];
+ map.setFilter('obras-fundo',['all',sit(['C','K','X']),f]);
+ map.setFilter('obras-venc',['all',sit(['V']),f]);
+ map.setFilter('obras-exec',['all',sit(['E']),f]);
+ map.setFilter('obras-parada',['all',sit(['P','I']),f]);
 }
 function escala(){
  const el=document.getElementById('escala');const vs=[1e6,1e7,1e8];
@@ -162,13 +176,14 @@ async function abrirMun(cod,voar){
  selecionaMun(cod);map.setFilter('obras-sel',['==',['id'],-1]);
  history.replaceState(null,'','#'+cod);
  if(voar){const f=(await (await fetch('data/municipios.geojson')).json()).features.find(f=>+f.properties.id===cod);if(f){const b=new maplibregl.LngLatBounds();(f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates).flat(2).forEach(c=>b.extend(c));map.fitBounds(b,{padding:{left:window.innerWidth>720?380:20,right:window.innerWidth>720?400:20,top:40,bottom:window.innerWidth>720?40:window.innerHeight*.62},maxZoom:12.5})}}
- const m=await carregaMun(cod);const ob=m.obras.filter(o=>o.s!=='X');
+ const m=await carregaMun(cod);const ob=m.obras.filter(o=>o.s!=='X').map(o=>({...o,s:o.venc&&'CE'.includes(o.s)?'V':o.s}));
  const c=s=>ob.filter(o=>o.s===s);const soma=a=>a.reduce((x,o)=>x+o.valor,0);
  const paradas=[...c('P'),...c('I')],exec=c('E');
- painel(`<h2>${esc(m.nome)}</h2><div class="nota">${ob.length} obras com dinheiro federal</div>
- <div class="resumo"><div><b>${brl(soma(ob)).replace('R$ ','')}</b><span>previstos (R$)</span></div><div><b>${exec.length}</b><span>em execução</span></div>
- <div><b style="color:var(--parada)">${paradas.length}</b><span>paralisadas ou inacabadas</span></div><div><b>${c('K').length}</b><span>concluídas</span></div></div>
+ painel(`<h2>${esc(m.nome)}</h2><div class="nota">${ob.length} obras públicas</div>
+ <div class="resumo"><div><b>${brl(soma(ob)).replace('R$ ','')}</b><span>previstos (R$)</span></div><div><b style="color:#a8700f">${c('V').length}</b><span>com prazo vencido, sem atualização</span></div>
+ <div><b style="color:var(--parada)">${paradas.length}</b><span>paralisadas ou inacabadas</span></div><div><b>${exec.length}</b><span>em execução no prazo</span></div></div>
  ${paradas.length?`<div class="sec">Paradas</div>${lista(paradas)}`:''}
+ ${c('V').length?`<div class="sec">Prazo vencido, sem atualização</div>${lista(c('V'))}`:''}
  ${exec.length?`<div class="sec">Em execução</div>${lista(exec)}`:''}
  ${c('C').length?`<div class="sec">Cadastradas, sem início</div>${lista(c('C').slice(0,60))}${c('C').length>60?`<div class="nota">e mais ${c('C').length-60}</div>`:''}`:''}
  ${c('K').length?`<div class="sec">Concluídas</div>${lista(c('K').slice(0,40))}${c('K').length>40?`<div class="nota">e mais ${c('K').length-40}</div>`:''}`:''}`);
@@ -179,19 +194,21 @@ const nomeCurto=o=>{let n=o.nome;if(!n||/^[\d.\s\/-]+$/.test(n))n=o.desc||o.tipo
 
 async function abrirObraId(id,voar){
  const i=OBRAS.findIndex(r=>r[6]===id);if(i<0)return;const r=OBRAS[i];
- const m=await carregaMun(r[4]);const o=m.obras.find(x=>x.id===id);if(!o)return;
+ const m=await carregaMun(r[4]);const o0=m.obras.find(x=>x.id===id);if(!o0)return;const o={...o0,s0:o0.s,s:o0.venc&&'CE'.includes(o0.s)?'V':o0.s};
  selecionaMun(r[4]);map.setFilter('obras-sel',['==',['id'],i]);history.replaceState(null,'','#'+encodeURIComponent(id));
  if(voar)map.easeTo({center:[r[0],r[1]],zoom:Math.max(map.getZoom(),12),padding:{right:window.innerWidth>720?380:0,bottom:window.innerWidth>720?0:window.innerHeight*.62}});
  let prazo='';
- if(o.fim&&'EPI'.includes(o.s)){const f=new Date(o.fim),d=(hoje-f)/864e5;
+ if(o.fim&&'EPIV'.includes(o.s)){const f=new Date(o.fim),d=(hoje-f)/864e5;
   prazo=d>30?`<div><dt>Atraso</dt><dd class="num" style="color:var(--parada)">${d>730?(d/365).toFixed(1).replace('.',',')+' anos':Math.round(d/30)+' meses'}</dd></div>`:''}
  painel(`<span class="tag" style="background:${SIT[o.s].c}">${SIT[o.s].n}</span>
  <h2 style="margin-top:10px">${esc(nomeCurto(o))}</h2><div class="nota" style="margin-top:2px">${esc(m.nome)}${o.tipo?' · '+esc(o.tipo):''}</div>
+ ${o.s==='V'?`<p class="motivo" style="border-color:${SIT.V.c};background:rgba(201,138,27,.08)">No cadastro a obra ainda aparece como <b>${SIT[o.s0].n.toLowerCase()}</b>, mas o prazo para terminar já passou e ninguém atualizou. Não dá para saber, pelo cadastro, se ela foi feita.</p>`:''}
  <dl class="ficha"><div><dt>Valor previsto</dt><dd class="num">${brl(o.valor)}</dd></div>
+ <div><dt>Dinheiro</dt><dd>${[...(o.fonte||'O')].map(c=>FONTE[c]).join(' + ')}</dd></div>
  ${o.fisico!=null?`<div style="display:block"><div style="display:flex;justify-content:space-between;padding:0;border:0"><dt>Executado</dt><dd class="num">${String(o.fisico).replace('.',',')}%</dd></div><div class="barra"><i style="width:${Math.min(100,o.fisico)}%"></i></div></div>`:''}
  <div><dt>Início previsto</dt><dd class="num">${data(o.inicio)}</dd></div><div><dt>Término previsto</dt><dd class="num">${data(o.fim)}</dd></div>${prazo}
  ${o.parada_em?`<div><dt>Parou em</dt><dd class="num">${data(o.parada_em)}</dd></div>`:''}
- <div><dt>Executor</dt><dd>${esc(cap(o.executor))||'—'}</dd></div><div><dt>Dinheiro de</dt><dd>${esc(cap(o.repassador))||'—'}</dd></div></dl>
+ <div><dt>Executor</dt><dd>${esc(cap(o.executor))||'—'}</dd></div><div><dt>Repassado por</dt><dd>${esc(cap(o.repassador))||'—'}</dd></div></dl>
  ${o.motivo?`<div class="motivo"><div class="rot" style="font-size:14px;text-transform:uppercase;color:var(--parada)">Motivo informado</div>${esc(o.motivo)}</div>`:''}
  ${o.desc&&o.desc!==o.nome?`<p class="nota" style="font-size:13px;color:var(--tinta)">${esc(o.desc)}</p>`:''}
  ${o.aprox?'<p class="nota">Sem coordenada válida no cadastro: o ponto está no centro do município.</p>':''}
@@ -199,13 +216,13 @@ async function abrirObraId(id,voar){
 }
 
 map.on('click',e=>{
- const f=map.queryRenderedFeatures(e.point,{layers:['obras-parada','obras-exec','obras-fundo']})[0]
-  ||map.queryRenderedFeatures([[e.point.x-6,e.point.y-6],[e.point.x+6,e.point.y+6]],{layers:['obras-parada','obras-exec','obras-fundo']})[0];
+ const L=['obras-parada','obras-venc','obras-exec','obras-fundo'];const f=map.queryRenderedFeatures(e.point,{layers:L})[0]
+  ||map.queryRenderedFeatures([[e.point.x-6,e.point.y-6],[e.point.x+6,e.point.y+6]],{layers:L})[0];
  if(f){abrirObraId(OBRAS[f.id][6]);return}
  const m=map.queryRenderedFeatures(e.point,{layers:['mun-fill']})[0];
  if(m)abrirMun(m.id);
 });
-for(const l of ['obras-parada','obras-exec','obras-fundo']){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
+for(const l of ['obras-parada','obras-venc','obras-exec','obras-fundo']){map.on('mouseenter',l,()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave',l,()=>map.getCanvas().style.cursor='')}
 
 const busca=document.getElementById('busca'),sug=document.getElementById('sug');let at=0,res=[];
 const sem=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();

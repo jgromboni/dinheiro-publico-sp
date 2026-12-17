@@ -46,6 +46,18 @@ def paginar(caminho, **params):
         pagina += 1
 
 
+HOJE = time.strftime("%Y-%m-%d")
+
+
+def fonte_de(p):
+    """F = federal, E = estadual, M = municipal, O = outra; várias juntas ex. "FM"."""
+    f = set()
+    for i in p.get("investimentos_previstos") or []:
+        n = " ".join(norm(i.get("desc_nome_fonte_recurso")))
+        f.add("F" if "FEDER" in n or "UNIAO" in n else "E" if "ESTAD" in n else "M" if "MUNIC" in n else "O")
+    return "".join(c for c in "FEMO" if c in f) or "O"
+
+
 def norm(s):
     s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().upper()
     return re.sub(r"[^A-Z ]", " ", s).split()
@@ -149,7 +161,9 @@ def main():
                 continue
             x, y = centro[cod]
             aprox = 1
-        obras.append([round(x, 5), round(y, 5), s, round(valor), cod, aprox, p["id_projeto_investimento"]])
+        fonte = fonte_de(p)
+        venc = int(s in "CE" and bool(p.get("dt_final_prevista")) and p["dt_final_prevista"] < HOJE)
+        obras.append([round(x, 5), round(y, 5), s, round(valor), cod, aprox, p["id_projeto_investimento"], fonte, venc])
         eixo = (p.get("eixos_tipos") or [{}])[0]
         detalhes[cod].append({
             "id": p["id_projeto_investimento"],
@@ -165,6 +179,9 @@ def main():
             "fim": p.get("dt_final_prevista"),
             "cadastro": p.get("dt_cadastro"),
             "aprox": aprox,
+            "fonte": fonte,
+            "venc": venc,
+            "sistema": p.get("sistema_resp"),
             "xy": [round(x, 5), round(y, 5)],
         })
 
@@ -193,7 +210,7 @@ def main():
 
     fis = {d["id"]: d.get("fisico") for ds in detalhes.values() for d in ds}
     for o in obras:
-        o.append(fis.get(o[6]))
+        o.append(fis.get(o[6]))  # índice 9
 
     os.makedirs(os.path.join(DATA, "mun"), exist_ok=True)
     for cod, ds in detalhes.items():
@@ -201,7 +218,7 @@ def main():
         with open(os.path.join(DATA, "mun", f"{cod}.json"), "w", encoding="utf-8") as f:
             json.dump({"cod": cod, "nome": nome[cod], "obras": ds}, f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(DATA, "obras.json"), "w", encoding="utf-8") as f:
-        json.dump({"campos": ["lon", "lat", "sit", "valor", "ibge", "aprox", "id", "fisico"], "obras": obras},
+        json.dump({"campos": ["lon", "lat", "sit", "valor", "ibge", "aprox", "id", "fonte", "venc", "fisico"], "obras": obras},
                   f, ensure_ascii=False, separators=(",", ":"))
     with open(os.path.join(DATA, "sem_local.json"), "w", encoding="utf-8") as f:
         json.dump(sorted(sem_local, key=lambda d: -d["valor"]), f, ensure_ascii=False, separators=(",", ":"))
@@ -209,7 +226,8 @@ def main():
     cont = Counter(o[2] for o in obras)
     meta = {"base": base, "coleta": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "total": len(obras), "por_situacao": cont, "sem_municipio": sem_municipio,
-            "aproximadas": sum(o[5] for o in obras), "sem_local": len(sem_local)}
+            "aproximadas": sum(o[5] for o in obras), "sem_local": len(sem_local),
+            "por_fonte": Counter(o[7] for o in obras), "vencidas": sum(o[8] for o in obras)}
     with open(os.path.join(DATA, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
     print(json.dumps(meta, ensure_ascii=False))
