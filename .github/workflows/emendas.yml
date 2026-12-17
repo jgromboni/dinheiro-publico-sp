@@ -1,0 +1,27 @@
+name: Emendas parlamentares
+# Arquivo da CGU é atualizado com pouca frequência; roda toda segunda.
+on:
+  schedule:
+    - cron: '0 10 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: coleta
+  cancel-in-progress: false
+jobs:
+  emendas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/emendas.py
+      - name: Salvar dados
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/emendas.json
+          git diff --cached --quiet || { git commit -q -m "Emendas $(date -u +%F)"; git pull -q --rebase; git push -q; }
