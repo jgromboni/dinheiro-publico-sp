@@ -17,7 +17,7 @@ html,body{margin:0;height:100%;background:var(--papel);color:var(--tinta);font:1
 #map{position:fixed;inset:0}
 .num{font-family:'IBM Plex Mono',monospace;font-feature-settings:'tnum'}
 h1,h2,.rot{font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:.01em}
-#cab{position:fixed;left:24px;top:20px;max-width:340px;pointer-events:none}
+#cab{position:fixed;left:16px;top:14px;width:340px;padding:12px 14px 14px;background:rgba(242,238,229,.93);border:1px solid var(--linha);pointer-events:none}
 #cab>*{pointer-events:auto}
 h1{font-size:34px;line-height:1;margin:0 0 6px;text-transform:uppercase}
 #sub{color:var(--mute);font-size:13px;margin:0 0 14px}
@@ -52,13 +52,13 @@ h1{font-size:34px;line-height:1;margin:0 0 6px;text-transform:uppercase}
 .resumo b{display:block;font:500 20px 'IBM Plex Mono'}
 .resumo span{color:var(--mute);font-size:12px}
 .sec{font:600 15px 'Barlow Condensed';text-transform:uppercase;letter-spacing:.04em;margin:20px 0 0;border-bottom:1px solid var(--tinta);padding-bottom:3px}
-#rod{position:fixed;left:24px;bottom:14px;color:var(--mute);font-size:11.5px}
+#rod{position:fixed;left:24px;bottom:10px;margin:0;color:var(--mute);font-size:11.5px}
 #rod a{color:inherit}
 .maplibregl-ctrl-attrib{background:rgba(242,238,229,.8)!important}
-#escala{position:fixed;left:24px;bottom:40px;font-size:11.5px;color:var(--mute);display:flex;align-items:flex-end;gap:10px}
+#escala{position:fixed;left:24px;bottom:38px;background:rgba(242,238,229,.85);padding:4px 6px;font-size:11.5px;color:var(--mute);display:flex;align-items:flex-end;gap:10px}
 #escala svg{overflow:visible}
 @media (max-width:720px){
- #cab{left:12px;right:12px;top:10px;max-width:none}
+ #cab{left:8px;right:8px;top:8px;width:auto;padding:10px}
  h1{font-size:26px}
  #leg{display:grid;grid-template-columns:1fr 1fr;column-gap:14px}
  #leg .rot{font-size:15px}
@@ -111,7 +111,7 @@ Promise.all([fetch('data/obras.json').then(r=>r.json()),fetch('data/meta.json').
  const cont={},valor={};
  for(const [,, s, v] of OBRAS){cont[s]=(cont[s]||0)+1;valor[s]=(valor[s]||0)+v}
  const tot=OBRAS.filter(r=>r[2]!=='X');
- document.getElementById('sub').innerHTML=`<span class="num">${tot.length.toLocaleString('pt-BR')}</span> obras com dinheiro federal, <span class="num">${brl(tot.reduce((a,r)=>a+r[3],0))}</span> previstos. Base de ${data(meta.base)}.`;
+ document.getElementById('sub').innerHTML=`<span class="num">${tot.length.toLocaleString('pt-BR')}</span> obras com dinheiro federal, do cadastro do Governo Federal (ObrasGov.br) de ${data(meta.base)}.`;
  const leg=document.getElementById('leg');
  for(const s of ORDEM){if(!cont[s])continue;const li=document.createElement('li');if(!visivel.has(s))li.className='off';
   li.innerHTML=`<i class="pt" style="background:${SIT[s].c}"></i><span class="rot">${SIT[s].n}</span><span class="num">${(cont[s]||0).toLocaleString('pt-BR')}</span>`;

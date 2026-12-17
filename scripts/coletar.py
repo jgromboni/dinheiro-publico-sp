@@ -100,7 +100,17 @@ def main():
                 return cod
         return None
 
-    obras, detalhes = [], defaultdict(list)
+    def municipio_no_nome(p):
+        # "Creche X - Igarapava - SP", "Reforma ... no Município de Boituva/SP"
+        t = p.get("desc_nome") or ""
+        for m in re.finditer(r"(?:[-–]\s*|munic[ií]pio de\s+|em\s+)([A-Za-zÀ-ú' ]{3,40}?)\s*(?:[-–/]\s*SP\b|$)", t, re.I):
+            cod = nome_ibge.get(" ".join(norm(m.group(1))))
+            if cod:
+                return cod
+        return None
+
+    MUNICIPAL = re.compile(r"^(MUNICIPIO|PREFEITURA|FUNDO MUNICIPAL|CAMARA MUNICIPAL|SERVICO AUTONOMO|SAAE|DAE)")
+    obras, detalhes, sem_local = [], defaultdict(list), []
     sem_municipio = 0
     for p in projetos:
         s = SIT.get(p.get("situacao"), "C")
@@ -110,7 +120,8 @@ def main():
             m = re.findall(r"-?\d+\.?\d*", pin["pin"])
             if len(m) >= 2:
                 x, y = float(m[0]), float(m[1])
-        cod = ibge_de.get(p["id_projeto_investimento"]) or municipio_pelo_executor(p)
+        cod_nome = municipio_no_nome(p)
+        cod = cod_nome or ibge_de.get(p["id_projeto_investimento"]) or municipio_pelo_executor(p)
         aprox = 0
         if cod is None and x is not None:
             cod = municipio_pelo_ponto(x, y)
@@ -119,10 +130,17 @@ def main():
             continue
         # ponto ausente ou fora do município declarado (ex.: obras do FNDE e DNIT
         # com coordenada padrão na Praça da Sé): vai para o centro do município
+        valor = sum(num(i.get("vl_investimento_previsto")) or 0 for i in p.get("investimentos_previstos") or [])
         if x is None or y is None or not poly[cod].contains(Point(x, y)):
+            executor = " ".join(norm(((p.get("executores") or [{}])[0].get("organizacao_executor") or "")))
+            if not cod_nome and not MUNICIPAL.match(executor):
+                # obra de órgão estadual/federal sem local (ex.: DNIT com a coordenada
+                # padrão na Praça da Sé): não dá para pôr no mapa nem somar a um município
+                sem_local.append({"id": p["id_projeto_investimento"], "s": s, "nome": (p.get("desc_nome") or "").strip(),
+                                  "valor": round(valor), "executor": executor})
+                continue
             x, y = centro[cod]
             aprox = 1
-        valor = sum(num(i.get("vl_investimento_previsto")) or 0 for i in p.get("investimentos_previstos") or [])
         obras.append([round(x, 5), round(y, 5), s, round(valor), cod, aprox, p["id_projeto_investimento"]])
         eixo = (p.get("eixos_tipos") or [{}])[0]
         detalhes[cod].append({
@@ -177,11 +195,13 @@ def main():
     with open(os.path.join(DATA, "obras.json"), "w", encoding="utf-8") as f:
         json.dump({"campos": ["lon", "lat", "sit", "valor", "ibge", "aprox", "id", "fisico"], "obras": obras},
                   f, ensure_ascii=False, separators=(",", ":"))
+    with open(os.path.join(DATA, "sem_local.json"), "w", encoding="utf-8") as f:
+        json.dump(sorted(sem_local, key=lambda d: -d["valor"]), f, ensure_ascii=False, separators=(",", ":"))
     base = get("data-atualizacao").get("data_ultima_atualizacao")
     cont = Counter(o[2] for o in obras)
     meta = {"base": base, "coleta": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "total": len(obras), "por_situacao": cont, "sem_municipio": sem_municipio,
-            "aproximadas": sum(o[5] for o in obras)}
+            "aproximadas": sum(o[5] for o in obras), "sem_local": len(sem_local)}
     with open(os.path.join(DATA, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
     print(json.dumps(meta, ensure_ascii=False))
