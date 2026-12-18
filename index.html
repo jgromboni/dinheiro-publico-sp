@@ -111,10 +111,11 @@ const map=new maplibregl.Map({container:'map',bounds:[[-53.2,-25.4],[-44.1,-19.7
   ]}});
 map.addControl(new maplibregl.NavigationControl({showCompass:false}),'bottom-right');
 
-let OBRAS=[],MUN={},nomes=[],selMun=null,EMENDAS=null;
+let MUNGEO=null,OBRAS=[],MUN={},nomes=[],selMun=null,EMENDAS=null;
 fetch('data/emendas.json').then(r=>r.ok?r.json():null).then(j=>EMENDAS=j).catch(()=>{});
-Promise.all([fetch('data/obras.json').then(r=>r.json()),fetch('data/meta.json').then(r=>r.json()),fetch('data/municipios.geojson').then(r=>r.json()),fetch('data/divisas.geojson').then(r=>r.json()),fetch('data/sp.geojson').then(r=>r.json()),new Promise(r=>map.on('load',r))])
-.then(([o,meta,mun,div,uf])=>{
+Promise.all([fetch('data/obras.json').then(r=>r.json()),fetch('data/meta.json').then(r=>r.json()),fetch('data/municipios.geojson').then(r=>r.json()),fetch('data/sp.geojson').then(r=>r.json()),new Promise(r=>map.on('load',r))])
+.then(([o,meta,mun,uf])=>{
+ MUNGEO=mun;
  OBRAS=o.obras;
  const cont={},valor={};
  for(const r of OBRAS){const s=st(r);cont[s]=(cont[s]||0)+1}
@@ -131,10 +132,9 @@ Promise.all([fetch('data/obras.json').then(r=>r.json()),fetch('data/meta.json').
  for(const f of mun.features){f.id=+f.properties.id;MUN[f.id]=f.properties.name;nomes.push([f.properties.name,f.id])}
  nomes.sort((a,b)=>a[0].localeCompare(b[0],'pt'));
  map.addSource('mun',{type:'geojson',data:mun});
- map.addSource('div',{type:'geojson',data:div});
  map.addSource('uf',{type:'geojson',data:uf});
  map.addLayer({id:'mun-fill',type:'fill',source:'mun',paint:{'fill-color':'#1d2226','fill-opacity':['case',['boolean',['feature-state','sel'],false],.06,0]}},'agua');
- map.addLayer({id:'mun-div',type:'line',source:'div',paint:{'line-color':'#c9bfac','line-width':['interpolate',['linear'],['zoom'],6,.35,11,1.2]}});
+ map.addLayer({id:'mun-div',type:'line',source:'mun',paint:{'line-color':'#c9bfac','line-width':['interpolate',['linear'],['zoom'],6,.35,11,1.2]}});
  map.addLayer({id:'mun-sel',type:'line',source:'mun',paint:{'line-color':'#1d2226','line-width':1.6,'line-opacity':['case',['boolean',['feature-state','sel'],false],1,0]}});
  map.addLayer({id:'uf',type:'line',source:'uf',paint:{'line-color':'#1d2226','line-width':1.3}});
 
@@ -176,7 +176,7 @@ document.getElementById('fecha').onclick=()=>{document.getElementById('painel').
 async function abrirMun(cod,voar){
  selecionaMun(cod);map.setFilter('obras-sel',['==',['id'],-1]);
  history.replaceState(null,'','#'+cod);
- if(voar){const f=(await (await fetch('data/municipios.geojson')).json()).features.find(f=>+f.properties.id===cod);if(f){const b=new maplibregl.LngLatBounds();(f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates).flat(2).forEach(c=>b.extend(c));map.fitBounds(b,{padding:{left:window.innerWidth>720?380:20,right:window.innerWidth>720?400:20,top:40,bottom:window.innerWidth>720?40:window.innerHeight*.62},maxZoom:12.5})}}
+ if(voar){const f=MUNGEO.features.find(f=>+f.properties.id===cod);if(f){const b=new maplibregl.LngLatBounds();(f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates).flat(2).forEach(c=>b.extend(c));map.fitBounds(b,{padding:{left:window.innerWidth>720?380:20,right:window.innerWidth>720?400:20,top:40,bottom:window.innerWidth>720?40:window.innerHeight*.62},maxZoom:12.5})}}
  const m=await carregaMun(cod);const ob=m.obras.filter(o=>o.s!=='X').map(o=>({...o,s:o.venc&&'CE'.includes(o.s)?'V':o.s}));
  const c=s=>ob.filter(o=>o.s===s);const soma=a=>a.reduce((x,o)=>x+o.valor,0);
  const paradas=[...c('P'),...c('I')],exec=c('E');
