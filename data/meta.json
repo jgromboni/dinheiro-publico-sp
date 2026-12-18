@@ -1,27 +1,27 @@
 {
  "base": "2026-12-16T00:00:00",
- "coleta": "2026-12-17T21:16:46Z",
- "total": 20835,
+ "coleta": "2026-12-18T15:49:58Z",
+ "total": 20843,
  "por_situacao": {
-  "C": 15392,
-  "K": 3216,
-  "E": 1862,
+  "C": 15398,
+  "K": 3217,
+  "E": 1863,
   "X": 243,
   "I": 102,
   "P": 20
  },
- "sem_municipio": 7,
- "aproximadas": 813,
- "sem_local": 615,
+ "sem_municipio": 6,
+ "aproximadas": 809,
+ "sem_local": 616,
  "por_fonte": {
-  "E": 9228,
+  "E": 9236,
   "F": 11442,
-  "O": 54,
   "FE": 72,
+  "O": 54,
   "FM": 22,
   "EO": 11,
   "EM": 4,
   "M": 2
  },
- "vencidas": 11348
+ "vencidas": 11352
 }
