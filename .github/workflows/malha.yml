@@ -1,0 +1,20 @@
+name: Malha IBGE
+on: workflow_dispatch
+permissions:
+  contents: write
+concurrency:
+  group: coleta
+  cancel-in-progress: false
+jobs:
+  malha:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p bruto
+          curl -sSfL -o bruto/sp_municipios_ibge.json "https://servicodados.ibge.gov.br/api/v3/malhas/estados/35?intrarregiao=municipio&qualidade=maxima&formato=application/vnd.geo+json"
+          curl -sSfL -o bruto/sp_municipios_nomes.json "https://servicodados.ibge.gov.br/api/v1/localidades/estados/35/municipios"
+          ls -la bruto
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bruto && git commit -q -m "Malha municipal do IBGE (SP)" && git pull -q --rebase && git push -q
